@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>漁光島衝浪評分</title>
+<style>
+  :root{
+    --bg:#fdf6ec; --card:#fffaf2; --ink:#3a2f27; --muted:#8a7a6b;
+    --line:#ecdfce; --accent:#e07b39; --good:#3f9d5a; --mid:#e0a52e; --bad:#d1533b;
+    --shadow:0 1px 3px rgba(120,90,60,.12);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,"PingFang TC","Noto Sans TC",system-ui,sans-serif;
+       background:var(--bg);color:var(--ink);line-height:1.5;padding:16px;max-width:820px;margin:0 auto}
+  h1{font-size:1.35rem;margin:.2em 0 .1em}
+  .sub{color:var(--muted);font-size:.85rem;margin-bottom:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;
+        padding:16px;margin-bottom:14px;box-shadow:var(--shadow)}
+  .best{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+  .bigscore{font-size:2.6rem;font-weight:700;line-height:1;min-width:96px;text-align:center;
+            border-radius:12px;padding:12px 8px;color:#fff}
+  .best .meta{flex:1;min-width:180px}
+  .best .meta .slot{font-size:1.2rem;font-weight:600}
+  table{width:100%;border-collapse:collapse;font-size:.86rem}
+  th,td{padding:7px 6px;text-align:center;border-bottom:1px solid var(--line)}
+  th{color:var(--muted);font-weight:600;font-size:.78rem}
+  td.time{font-weight:600;text-align:left;white-space:nowrap}
+  .pill{display:inline-block;min-width:34px;padding:2px 8px;border-radius:20px;color:#fff;font-weight:700;font-size:.82rem}
+  tr.am{background:rgba(224,123,57,.055)}
+  tr.dayhead td{background:#f3e7d5;color:var(--accent);font-weight:700;text-align:left;font-size:.92rem;padding:9px 8px}
+  .tidehdr{font-weight:400;color:var(--muted);font-size:.85em}
+  .warn{color:var(--bad);font-weight:600}
+  .flag{font-size:.75rem;color:var(--muted)}
+  .storm{color:var(--bad)}
+  .warr{display:inline-block;font-weight:900;font-size:1.3em;line-height:1;-webkit-text-stroke:0.7px currentColor}
+  img.lightning{width:100%;max-width:520px;border-radius:10px;border:1px solid var(--line);display:block;margin:8px auto 0}
+  .note{font-size:.78rem;color:var(--muted)}
+  .banner{background:#fff2e2;border:1px solid #f0c99a;color:#9a5a22;padding:8px 12px;border-radius:10px;font-size:.82rem;margin-bottom:12px;display:none}
+  .src{font-size:.74rem;color:var(--muted);margin-top:6px}
+  .src code{background:#f1e6d6;padding:1px 5px;border-radius:5px;font-size:.72rem}
+  .src a{color:var(--accent);text-decoration:none;border-bottom:1px dotted var(--accent);white-space:nowrap}
+  .src a:hover{border-bottom-style:solid}
+  button{background:var(--accent);color:#fff;border:0;border-radius:9px;padding:8px 16px;font-size:.85rem;cursor:pointer}
+  .loading{color:var(--muted);padding:30px 0;text-align:center}
+  .legend{font-size:.76rem;color:var(--muted);margin-top:8px;line-height:1.55}
+  .legend .lg{padding:3px 0;border-top:1px solid var(--line)}
+  .legend .lg:first-child{border-top:0}
+  @media (max-width:520px){ th.hide,td.hide{display:none} .bigscore{font-size:2.1rem} }
+</style>
+</head>
+<body>
+  <h1>🏄 漁光島衝浪評分</h1>
+  <div class="sub" id="subtitle">載入中…</div>
+
+  <div class="banner" id="banner"></div>
+
+  <div class="card">
+    <div class="best" id="best"><div class="loading">抓取 Open-Meteo 與 CWA 沿海預報中…</div></div>
+  </div>
+
+  <div class="card" id="tablecard" style="display:none">
+    <table>
+      <thead><tr>
+        <th class="time" style="text-align:left">時段</th>
+        <th>浪高<br><span style="font-weight:400">採用均</span></th>
+        <th class="hide">週期<br><span style="font-weight:400">Tp</span></th>
+        <th>風</th>
+        <th class="hide">CWA<br>官方浪高</th>
+        <th class="hide">潮位<br><span style="font-weight:400">漲/退</span></th>
+        <th>評分<br><span style="font-weight:400">/5</span></th>
+        <th>⚡</th>
+      </tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div class="legend">
+      <div class="lg"><b>分數</b>：滿分 5，以你的個人評分表校準——Tp≈6 季風浪封頂 3.5、需長週期湧才上 4+、向岸風＝殺手。</div>
+      <div class="lg"><b>浪高</b>：CWA 官方 與 Open-Meteo 平均。<b>週期</b>：僅 Open-Meteo 有。</div>
+      <div class="lg"><b>風向箭頭</b>（指風「吹去」的方向）：<span style="color:var(--good);font-weight:700">綠 ↑ 離岸</span>／<span style="color:var(--bad);font-weight:700">紅 ↑ 向岸</span>／灰 ↑ 側岸（滑鼠移過看角度）。</div>
+      <div class="lg"><b>🌊 潮汐（已計入）</b>：近滿潮水深→浪軟扣分（標「軟」）；與向岸風<b>不疊加、取較差者</b>；低/退潮有力但不加分（受 Tp≈6 天花板限制）。</div>
+      <div class="lg"><b>⚡</b>：僅安全警示，<b>不計入分數</b>。　<b>⭐</b>：當日最佳時段。</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <b>⚡ CWA 即時落雷圖</b>（過去 1 小時，5 分鐘更新）
+    <div class="note">程式無法自動判讀，請自己看台南西南部有無彩色落雷點；<b>閃光即上岸，永不打包票</b>。</div>
+    <img class="lightning" id="lightning" alt="CWA 即時落雷圖">
+  </div>
+
+  <div class="card">
+    <b>資料來源</b>（點連結可開官方頁核對）
+    <div class="src">
+      🟢 <b>Open-Meteo</b>——浪高／週期／浪向／潮位（Marine）＋風／陣風／CAPE（Forecast），純前端 <code>fetch</code>：
+        <a href="https://open-meteo.com/en/docs/marine-weather-api" target="_blank" rel="noopener">Marine API</a> ・
+        <a href="https://open-meteo.com/en/docs" target="_blank" rel="noopener">Forecast API</a><br>
+      🟢 <b>CWA 安平沿海預報</b>——官方浪高／風（<code>&lt;script&gt;</code> 側門）：
+        <a href="https://www.cwa.gov.tw/V8/C/M/TownCoastal/TownCoastal.html?cID=67&amp;pointID=6703600C01" target="_blank" rel="noopener">官方頁</a>
+        ｜資料檔 <a href="https://www.cwa.gov.tw/Data/js/towncoastal/plot/6703600C01.js" target="_blank" rel="noopener">6703600C01.js</a><br>
+      🟡 <b>CWA 即時落雷圖</b>——過去 1 小時落雷（<code>&lt;img&gt;</code> 目視）：
+        <a href="https://www.cwa.gov.tw/V8/C/W/OBS_Lightning.html" target="_blank" rel="noopener">官方頁</a><br>
+      ⚪ <b>CWA 臺南浮標 C6N01</b>——最準的實測值，但純前端抓不到（無 CORS），只能自己點進去核對：
+        <a href="https://www.cwa.gov.tw/V8/C/M/OBS_Marine_30day.html?MID=C6N01" target="_blank" rel="noopener">官方頁</a>
+    </div>
+    <div class="src" style="margin-top:8px">
+      🔴 <b>限制</b>：純前端拿不到浮標實測校正 → 對小浪可能<b>高估</b>；週期只有 Open-Meteo 有；本頁僅供快速參考，認真判讀仍請用 <code>/浪況</code>。
+    </div>
+    <div style="margin-top:10px"><button onclick="location.reload()">🔄 重新整理</button></div>
+  </div>
+
+<script>
+// ===== 浪點座標（漁光島前）=====
+const LAT = 22.9822, LON = 120.1519;
+const MARINE = `https://marine-api.open-meteo.com/v1/marine?latitude=${LAT}&longitude=${LON}&hourly=wave_height,wave_period,wave_direction,sea_level_height_msl&timezone=Asia%2FTaipei&forecast_days=4`;
+const FORECAST = `https://api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m,cape,weather_code&timezone=Asia%2FTaipei&forecast_days=4`;
+const CWA_JS = 'https://www.cwa.gov.tw/Data/js/towncoastal/plot/6703600C01.js';
+const LIGHTNING = 'https://www.cwa.gov.tw/Data/lightning/lightning_s.jpg';
+
+// ===== 評分邏輯（2026-07-26 以使用者「個人評分表」7 筆實測校準）=====
+// 風向分類（漁光島面西，風向為「來向」）：離岸 E/ESE 90–150°＝浪面乾淨；向岸 S~W 180–290°＝浪面爛（2026-07-28 修正：面西的沙灘正西風 270°也是向岸，原上緣 230°會漏判 W 海風）
+function windType(d){
+  if(d>=90 && d<=150) return 'off';
+  if(d>=180 && d<=290) return 'on';
+  return 'side';
+}
+// 推力底分（Hs×Tp）：以個人評分表校準的「平滑」曲線（2026-07-26 由硬門檻改平滑，避免差 0.1m 跳整級、並讓混合 CWA 穩健）
+function powerBase(hs,tp){
+  if(hs==null||tp==null) return null;
+  // 週期基準（平滑）：Tp5→2.0、6–7→3.5（季風浪天花板，2026-07-28 校準：OM Tp6.85 使用者實評 3.5，證明要 Tp≥7 才破頂）、8→4.5（長週期突破）、以上持平
+  let b;
+  if(tp<=5) b=2.0;
+  else if(tp<6) b=2.0+(tp-5)*1.5;   // 5→2.0、6→3.5
+  else if(tp<=7) b=3.5;             // 6–7＝季風浪封頂 3.5（原「6→7 線性升到 4.5」破頂太早，7/28 給 4.0 高估、修正）
+  else if(tp<8) b=3.5+(tp-7)*1.0;   // 7→3.5、8→4.5
+  else b=4.5;
+  // 浪高適配（新手，平滑）：<0.9 太小推不動、>1.2 偏大吃力
+  // 2026-07-29 加陡：Hs<0.9＝小浪級懸崖，兩筆乾淨實測（7/22 Hs0.8→2.0、7/29 Hs0.79→2.0）證明係數 3.0 太輕、把小浪日高估近 1 分
+  if(hs<0.9)      b-=(0.9-hs)*13.0;                // 0.9→0、0.8→−1.3、0.7→−2.6（Tp≈6 天花板 3.5 → 小浪壓到 2 分級）
+  else if(hs>1.2) b-=Math.min(1.5,(hs-1.2)*2.0);   // 1.2→0、1.5→−0.6、封頂 −1.5
+  return Math.max(1,b);
+}
+// 風況修正＝浪面乾淨度。近乎無風＝乾淨；向岸有風＝關鍵殺手(-1.5)
+function windMod(d,kmh,gust){
+  if(kmh<6) return 0;                                   // 近無風，浪面整（校準：7/19 早上極輕風＝3.5）
+  const t=windType(d);
+  if(t==='on')  return (kmh<8)? -0.5 : -1.5;            // 向岸：輕扣／重扣（校準：7/20、7/21 11:00＝2.0）
+  if(t==='off') return (kmh>=20||gust>=30)? -0.5 : 0;   // 離岸乾淨，強風才略扣
+  return (kmh>=20||gust>=30)? -1.0 : (kmh>=13? -0.5 : 0); // 側岸：只受風速影響
+}
+function calcScore(hs,tp,d,kmh,gust,tideM){
+  const p=powerBase(hs,tp); if(p==null) return null;
+  const cond=Math.min(windMod(d,kmh,gust), tideM||0);  // 風與潮「不疊加」，取較差的單一因子（實測 7/20：風潮同壞時分數地板＝2.0，非再往下疊）
+  let s=p + cond;
+  s=Math.max(1, Math.min(5.0, s));   // 量表滿分 5（至今實際最高 4.0；Tp≈6 天花板 3.5，需長週期湧才上 4+）
+  return Math.round(s*2)/2;          // 半分制，貼近你的回報粒度
+}
+function stormFlag(cape, wcode, hour){
+  const tstorm=[95,96,99].includes(wcode);
+  const highCape = cape!=null && cape>1500;
+  const pm = hour>=12 && hour<=19;
+  if(tstorm) return {lv:'高',txt:'預報雷雨',cls:'storm'};
+  if(highCape && pm) return {lv:'中',txt:'午後對流足',cls:'storm'};
+  if(highCape) return {lv:'低',txt:'CAPE高(背景)',cls:''};
+  return {lv:'—',txt:'',cls:''};
+}
+const dir16=['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+function degTo16(d){ return dir16[Math.round(d/22.5)%16]; }
+// 潮位序列找每日滿潮/乾潮（局部極值）
+function tideExtrema(times, sl){
+  const byDay={};
+  for(let i=1;i<sl.length-1;i++){
+    let type=null;
+    if(sl[i]>sl[i-1] && sl[i]>sl[i+1]) type='high';
+    else if(sl[i]<sl[i-1] && sl[i]<sl[i+1]) type='low';
+    if(!type) continue;
+    const d=new Date(times[i]);
+    const key=`${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    (byDay[key]=byDay[key]||[]).push({hh:d.getHours(), v:sl[i], type});
+  }
+  return byDay;
+}
+// 潮汐修正（beach break 物理：近滿潮水深→浪軟）。⚠️ 物理法則校準——2026-07-28 首筆「風幾乎沒有」的隔離資料：近滿潮下水仍評 3.5，故近滿潮罰則由 −0.5 調輕為 −0.25
+function tideMod(level, lo, hi){
+  if(level==null || !(hi>lo)) return 0;
+  const n=(level-lo)/(hi-lo);   // 0=乾潮 1=滿潮
+  if(n>=0.7) return -0.25;      // 近滿潮：水深、浪略軟（7/28 校準：原 −0.5 太重）
+  if(n>=0.5) return -0.25;      // 偏高
+  return 0;                      // 中低潮不扣（低潮有力，但不加分以免破 Tp≈6 天花板）
+}
+function windArrow(dFrom){                     // 箭頭指向風「吹去」的方向；綠=離岸/紅=向岸/灰=側岸
+  const rot=(dFrom+180)%360;
+  const t=windType(dFrom);
+  const c = t==='off'?'var(--good)':(t==='on'?'var(--bad)':'var(--muted)');
+  const zh = t==='off'?'離岸':(t==='on'?'向岸':'側岸');
+  return `<span class="warr" style="transform:rotate(${rot}deg);color:${c}" title="${degTo16(dFrom)} 來風／${zh}">↑</span>`;
+}
+function scoreColor(v){ if(v==null) return '#bbb'; if(v>=3.0)return getCss('--good'); if(v>=2.5)return getCss('--mid'); return getCss('--bad'); }
+function getCss(n){ return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+
+// ===== 載入 CWA 沿海預報 .js（<script> 側門，繞 CORS）=====
+function loadCwa(){
+  return new Promise(res=>{
+    const s=document.createElement('script'); s.src=CWA_JS;
+    s.onload=()=>res(true);
+    s.onerror=()=>res(false);
+    document.head.appendChild(s);
+    setTimeout(()=>res(!!window.Wave_Data), 6000); // 逾時保底
+  });
+}
+// CWA Time 形如 '09<br>07/27' → 對照 {mmdd,hh}
+function cwaIndex(){
+  const out={};
+  if(!window.Time || !window.Wave_Data) return out;
+  window.Time.forEach((t,i)=>{
+    const m=t.match(/(\d{2})<br>(\d{2})\/(\d{2})/);
+    if(!m) return;
+    const key=`${m[2]}-${m[3]} ${m[1]}`;               // "07-27 09"
+    const wd=window.Wind_Data && window.Wind_Data[i];
+    let wdir='';
+    if(wd && wd.marker && wd.marker.symbol){ const mm=wd.marker.symbol.match(/([A-Z]{1,3})\.gif/); if(mm) wdir=mm[1]; }
+    out[key]={ wave:window.Wave_Data[i], wind:wd?wd.y:null, wdir };
+  });
+  return out;
+}
+// CWA 浪高 3 小時一筆 → 內插成任意時刻（給評分用；與 OM 平均）
+function cwaWaveSeries(){
+  const arr=[], yr=new Date().getFullYear();
+  if(!window.Time || !window.Wave_Data) return arr;
+  window.Time.forEach((t,i)=>{
+    const m=t.match(/(\d{2})<br>(\d{2})\/(\d{2})/);
+    if(m) arr.push({ms:new Date(yr,+m[2]-1,+m[3],+m[1]).getTime(), wave:window.Wave_Data[i]});
+  });
+  return arr.sort((a,b)=>a.ms-b.ms);
+}
+function interpWave(s, ms){
+  if(!s.length) return null;
+  if(ms<s[0].ms) return (s[0].ms-ms<=3*3600e3)? s[0].wave : null;         // 邊界外 3h 內取端點，再外不外插
+  if(ms>s[s.length-1].ms) return (ms-s[s.length-1].ms<=3*3600e3)? s[s.length-1].wave : null;
+  for(let i=0;i<s.length-1;i++){
+    if(ms>=s[i].ms && ms<=s[i+1].ms){
+      const f=(ms-s[i].ms)/(s[i+1].ms-s[i].ms);
+      return s[i].wave + f*(s[i+1].wave-s[i].wave);
+    }
+  }
+  return null;
+}
+
+async function main(){
+  let cwaOk=false, marine, fc;
+  try{
+    const [cwa, mR, fR] = await Promise.all([ loadCwa(), fetch(MARINE), fetch(FORECAST) ]);
+    cwaOk=cwa; marine=await mR.json(); fc=await fR.json();
+  }catch(e){
+    document.getElementById('best').innerHTML='<div class="warn">Open-Meteo 抓取失敗，請檢查網路後重新整理。</div>';
+    return;
+  }
+  if(!cwaOk){
+    const b=document.getElementById('banner'); b.style.display='block';
+    b.textContent='⚠️ CWA 沿海預報載入失敗（可能防盜連 Referer 擋），本次僅以 Open-Meteo 預報評分。';
+  }
+  const cwa=cwaIndex();
+  const cwaWave=cwaWaveSeries();   // 給評分內插用
+
+  const H=marine.hourly, W=fc.hourly;
+  const SL=H.sea_level_height_msl||[];
+  const tideByDay=tideExtrema(H.time, SL);
+  const tideRange={};   // 每日潮位 min/max，供 tideMod 正規化
+  H.time.forEach((t,i)=>{ if(SL[i]==null) return;
+    const d=new Date(t), key=`${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    const r=tideRange[key]||(tideRange[key]={lo:SL[i],hi:SL[i]});
+    if(SL[i]<r.lo)r.lo=SL[i]; if(SL[i]>r.hi)r.hi=SL[i];
+  });
+  const now=new Date();
+  const wk=['日','一','二','三','四','五','六'];
+  const dayInfo={};
+  for(let d=0; d<4; d++){
+    const dd=new Date(now); dd.setDate(now.getDate()+d);
+    const key=`${String(dd.getMonth()+1).padStart(2,'0')}-${String(dd.getDate()).padStart(2,'0')}`;
+    const s=(d===0?'今天':d===1?'明天':d===2?'後天':'大後天');
+    dayInfo[key]={ idx:d, short:s, label:`${s} ${key.replace('-','/')}（${wk[dd.getDay()]}）` };
+  }
+  document.getElementById('subtitle').textContent =
+    `未來 4 天預報｜資料抓取 ${now.toTimeString().slice(0,5)}｜座標 ${LAT}, ${LON}`;
+
+  const rows=[]; let best=null; const bestOfDay={};
+  for(let i=0;i<H.time.length;i++){
+    const dt=new Date(H.time[i]);
+    const mmdd=`${String(dt.getMonth()+1).padStart(2,'0')}-${String(dt.getDate()).padStart(2,'0')}`;
+    const hh=dt.getHours();
+    const day=dayInfo[mmdd];
+    if(!day) continue;                     // 只看未來 3 天
+    if(hh<4 || hh>19) continue;            // 白天時段
+    const omHs=H.wave_height[i], tp=H.wave_period[i], wdeg=H.wave_direction[i];
+    const cwaHs=interpWave(cwaWave, dt.getTime());
+    const hs=(cwaHs!=null)?(omHs+cwaHs)/2:omHs;   // 評分採用浪高＝CWA與OM平均（CWA缺則純OM）
+    const wind=W.wind_speed_10m[i], gust=W.wind_gusts_10m[i], wdir=W.wind_direction_10m[i];
+    const cape=W.cape[i], wcode=W.weather_code[i];
+    const tide=SL[i], tideUp=(i>0 && SL[i]!=null && SL[i-1]!=null)? SL[i]>=SL[i-1] : null;
+    const rg=tideRange[mmdd]||{}, tm=tideMod(tide, rg.lo, rg.hi);
+    const sc=calcScore(hs,tp,wdir,wind,gust,tm);
+    const storm=stormFlag(cape,wcode,hh);
+    const ck=cwa[`${mmdd} ${String(hh).padStart(2,'0')}`];   // CWA 為 3 小時一筆，未必每時對得上
+    const row={hh,dt,mmdd,day,hs,tp,wdeg,wind,gust,wdir,sc,storm,cwa:ck,tide,tideUp,tm};
+    rows.push(row);
+    // 最佳時段：分數已內含風向（早上離岸→午後向岸），不再另加早上加成；雷擊高則排除
+    const eff = (sc==null)? -1 : sc;   // 雷擊不影響分數與排名，僅作獨立 ⚡ 警示
+    if(!best || eff>best.eff) best={row, eff};
+    if(!bestOfDay[day.idx] || eff>bestOfDay[day.idx].eff) bestOfDay[day.idx]={row, eff};
+  }
+
+  if(!rows.length){ document.getElementById('best').innerHTML='<div class="note">未來 4 天暫無白天時段資料可評。</div>'; return; }
+
+  // 最佳卡
+  const br=best.row, bc=scoreColor(br.sc);
+  document.getElementById('best').innerHTML=
+    `<div class="bigscore" style="background:${bc}">${br.sc??'—'}</div>
+     <div class="meta">
+       <div class="slot">最佳時段 ${br.day.short} ${String(br.hh).padStart(2,'0')}:00 前後</div>
+       <div class="note">Hs ${fmt(br.hs)}m ・ Tp ${fmt(br.tp)}s ・ 風 ${Math.round(br.wind)}km/h ${windArrow(br.wdir)}
+         ${br.tide!=null?`・ 潮 ${br.tide.toFixed(1)}m${br.tideUp==null?'':(br.tideUp?' 漲↑':' 退↓')}`:''}
+         ${br.cwa?`・ CWA官方浪高 ${fmt(br.cwa.wave)}m`:''}</div>
+       ${br.storm.lv==='高'||br.storm.lv==='中'?`<div class="warn">⚡ ${br.storm.txt}——出發前務必看下方落雷圖</div>`:''}
+     </div>`;
+
+  // 逐時列
+  const tb=document.getElementById('rows');
+  let curDay=null;
+  rows.forEach(r=>{
+    if(r.mmdd!==curDay){
+      curDay=r.mmdd;
+      const td=(tideByDay[r.mmdd]||[]).map(t=>`${t.type==='high'?'滿潮':'乾潮'} ${String(t.hh).padStart(2,'0')}:00 (${t.v.toFixed(1)}m)`).join('・');
+      const hr=document.createElement('tr'); hr.className='dayhead';
+      hr.innerHTML=`<td colspan="8">${r.day.label}　<span class="tidehdr">🌊 ${td||'—'}</span></td>`;
+      tb.appendChild(hr);
+    }
+    const tr=document.createElement('tr');
+    if(r.hh>=5&&r.hh<=10) tr.className='am';
+    const col=scoreColor(r.sc);
+    const star=(bestOfDay[r.day.idx] && bestOfDay[r.day.idx].row===r && bestOfDay[r.day.idx].eff>0)?' ⭐':'';
+    const tideCell = (r.tide==null)?'—':`${r.tide.toFixed(1)}<span class="flag">m${r.tideUp==null?'':(r.tideUp?' 漲↑':' 退↓')}</span>${r.tm<0?' <span style="color:var(--mid);font-weight:700">軟</span>':''}`;
+    tr.innerHTML=
+      `<td class="time">${String(r.hh).padStart(2,'0')}:00${star}</td>
+       <td>${fmt(r.hs)}<span class="flag">m</span></td>
+       <td class="hide">${fmt(r.tp)}<span class="flag">s</span></td>
+       <td>${Math.round(r.wind)} ${windArrow(r.wdir)}</td>
+       <td class="hide">${r.cwa?fmt(r.cwa.wave)+'m':'—'}</td>
+       <td class="hide">${tideCell}</td>
+       <td><span class="pill" style="background:${col}">${r.sc??'—'}</span></td>
+       <td class="${r.storm.cls}">${r.storm.lv}</td>`;
+    tb.appendChild(tr);
+  });
+  document.getElementById('tablecard').style.display='';
+
+  // 落雷圖（加時間戳防快取）
+  document.getElementById('lightning').src = LIGHTNING+'?t='+Date.now();
+}
+function fmt(x){ return (x==null)?'—':(Math.round(x*10)/10).toFixed(1); }
+document.getElementById('lightning').onerror=function(){ this.alt='落雷圖載入失敗（可能防盜連）'; };
+main();
+</script>
+</body>
+</html>
