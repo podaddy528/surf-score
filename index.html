@@ -94,6 +94,7 @@
       🟢 <b>Open-Meteo</b>——浪高／週期／浪向／潮位（Marine）＋風／陣風／CAPE（Forecast），純前端 <code>fetch</code>：
         <a href="https://open-meteo.com/en/docs/marine-weather-api" target="_blank" rel="noopener">Marine API</a> ・
         <a href="https://open-meteo.com/en/docs" target="_blank" rel="noopener">Forecast API</a><br>
+      　↳ <b>雙模式</b>（2026-08-08 起）：浪高／週期取 <b>法國 MFWAM</b>（不帶 <code>models</code> 的預設）與 <b>歐洲 ECMWF WAM</b> 的平均。依 631 小時 C6N01 浮標回測，四個可用模式中只有 ECMWF 併入後不會讓準度倒退<br>
       🟢 <b>CWA 安平沿海預報</b>——官方浪高／風（<code>&lt;script&gt;</code> 側門）：
         <a href="https://www.cwa.gov.tw/V8/C/M/TownCoastal/TownCoastal.html?cID=67&amp;pointID=6703600C01" target="_blank" rel="noopener">官方頁</a>
         ｜資料檔 <a href="https://www.cwa.gov.tw/Data/js/towncoastal/plot/6703600C01.js" target="_blank" rel="noopener">6703600C01.js</a><br>
@@ -103,7 +104,8 @@
         <a href="https://www.cwa.gov.tw/V8/C/M/OBS_Marine_30day.html?MID=C6N01" target="_blank" rel="noopener">官方頁</a>
     </div>
     <div class="src" style="margin-top:8px">
-      🔴 <b>限制</b>：純前端拿不到浮標實測校正 → 對小浪可能<b>高估</b>；週期只有 Open-Meteo 有；本頁僅供快速參考，認真判讀仍請用 <code>/浪況</code>。
+      🟠 <b>偏差校正（2026-08-08 起）</b>：模式對本地系統性報高，頁面顯示的 Hs／Tp 都是<b>已扣掉固定偏差</b>的值（故會與 Open-Meteo 官網原始數字不同，這是刻意的）。係數由 631 小時 C6N01 浮標回測得出，Tp 平均誤差 1.25s → 0.39s。<br>
+      🔴 <b>限制</b>：① 校正係數由 <b>7–8 月西南季風期</b>算出，換季須重算 ② 只治「固定報高」，治不了「預報越遠越不準」，Day3／Day4 仍會飄 ③ Tp 校正乾淨，但 <b>Hs 之後還要與 CWA 再平均、而 CWA 無歷史資料可回測，故 Hs 校正實效約打對折</b>；週期只有 Open-Meteo 有、CWA 不提供；本頁僅供快速參考，認真判讀仍請用 <code>/浪況</code>。
     </div>
     <div style="margin-top:10px"><button onclick="location.reload()">🔄 重新整理</button></div>
   </div>
@@ -112,6 +114,9 @@
 // ===== 浪點座標（漁光島前）=====
 const LAT = 22.9822, LON = 120.1519;
 const MARINE = `https://marine-api.open-meteo.com/v1/marine?latitude=${LAT}&longitude=${LON}&hourly=wave_height,wave_period,wave_direction,sea_level_height_msl&timezone=Asia%2FTaipei&forecast_days=4`;
+// 第二模式 ECMWF（2026-08-08 加）：與主查詢的法國 MFWAM 取平均。依 631 小時浮標回測，四模式中只有 ECMWF 併進來不會讓準度倒退
+// 🚨 必須獨立成第二支查詢，不能在 MARINE 後面直接加 &models= ——實測加了會讓 sea_level_height_msl 全變 null，潮汐修正整個失效
+const MARINE_EC = `https://marine-api.open-meteo.com/v1/marine?latitude=${LAT}&longitude=${LON}&hourly=wave_height,wave_period&timezone=Asia%2FTaipei&forecast_days=4&models=ecmwf_wam025`;
 const FORECAST = `https://api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m,cape,weather_code&timezone=Asia%2FTaipei&forecast_days=4`;
 const CWA_JS = 'https://www.cwa.gov.tw/Data/js/towncoastal/plot/6703600C01.js';
 const LIGHTNING = 'https://www.cwa.gov.tw/Data/lightning/lightning_s.jpg';
@@ -246,10 +251,14 @@ function interpWave(s, ms){
 }
 
 async function main(){
-  let cwaOk=false, marine, fc;
+  let cwaOk=false, marine, fc, ecRes=null;
   try{
-    const [cwa, mR, fR] = await Promise.all([ loadCwa(), fetch(MARINE), fetch(FORECAST) ]);
+    const [cwa, mR, fR, eR] = await Promise.all([
+      loadCwa(), fetch(MARINE), fetch(FORECAST),
+      fetch(MARINE_EC).catch(()=>null)          // ECMWF 掛掉不該拖垮整頁
+    ]);
     cwaOk=cwa; marine=await mR.json(); fc=await fR.json();
+    if(eR && eR.ok){ try{ ecRes=await eR.json(); }catch(e){ ecRes=null; } }
   }catch(e){
     document.getElementById('best').innerHTML='<div class="warn">Open-Meteo 抓取失敗，請檢查網路後重新整理。</div>';
     return;
@@ -263,6 +272,24 @@ async function main(){
 
   const H=marine.hourly, W=fc.hourly;
   const SL=H.sea_level_height_msl||[];
+  // ECMWF 逐時序列：只有在時間軸長度與主查詢一致時才採用（兩支查詢參數相同，正常會對齊）
+  const EC=(ecRes && ecRes.hourly && ecRes.hourly.time && ecRes.hourly.time.length===H.time.length)? ecRes.hourly : null;
+  const ecOk=!!EC;
+  const avg2=(a,b)=> (a==null)? b : ((b==null || isNaN(b))? a : (a+b)/2);   // 任一缺就退回單一模式
+
+  // ===== 偏差校正（2026-08-08 加）=====
+  // 模式對本地是「穩定地報高」而非亂跳，故扣掉固定量即可，評分公式本身不動。
+  // 係數來源：631 小時 C6N01 浮標逐時實測回測，取「小浪 Hs≤1.2m ＋ 早上 05–10 時」＝實際下水情境。
+  // 回測效果：Tp 平均誤差 1.25s → 0.39s（↓68%）。
+  // ⚠️ 三個限制：
+  //  ① 係數由 2026 年 7–8 月西南季風期算出，換季（尤其冬季東北季風）必須重算
+  //  ② 只治「系統性報高」，治不了「預報越遠越不準」——Day3/Day4 仍會飄
+  //  ③ 🚨 Tp 校正是乾淨的（CWA 不提供週期，Tp 純由模式來）；但 Hs 之後還要與 CWA 再平均一次，
+  //     而「CWA 沿海預報」不留歷史預報值（≠ C6N01 浮標觀測，那個有 30 天歷史且已用於本回測），
+  //     無從回測其偏差，故 Hs 的校正實際只作用在「模式那一半」，實效約打對折。
+  //     🔜 若要補齊：需自行從今天起每天存下 6703600C01.js 的預報值，累積數週後才能回測 CWA。
+  const BIAS = ecOk ? {hs:0.20, tp:1.01}    // 法+歐 雙模式平均後的系統性高估
+                    : {hs:0.19, tp:1.19};   // 僅法國模式（ECMWF 載入失敗時）
   const tideByDay=tideExtrema(H.time, SL);
   const tideRange={};   // 每日潮位 min/max，供 tideMod 正規化
   H.time.forEach((t,i)=>{ if(SL[i]==null) return;
@@ -280,7 +307,7 @@ async function main(){
     dayInfo[key]={ idx:d, short:s, label:`${s} ${key.replace('-','/')}（${wk[dd.getDay()]}）` };
   }
   document.getElementById('subtitle').textContent =
-    `未來 4 天預報｜資料抓取 ${now.toTimeString().slice(0,5)}｜座標 ${LAT}, ${LON}`;
+    `未來 4 天預報｜資料抓取 ${now.toTimeString().slice(0,5)}｜座標 ${LAT}, ${LON}｜${ecOk?'法+歐 雙模式':'僅法國模式（歐洲載入失敗）'}｜已扣偏差 Hs−${BIAS.hs} Tp−${BIAS.tp}`;
 
   const rows=[]; let best=null; const bestOfDay={};
   for(let i=0;i<H.time.length;i++){
@@ -290,9 +317,12 @@ async function main(){
     const day=dayInfo[mmdd];
     if(!day) continue;                     // 只看未來 3 天
     if(hh<4 || hh>19) continue;            // 白天時段
-    const omHs=H.wave_height[i], tp=H.wave_period[i], wdeg=H.wave_direction[i];
+    // 浪高／週期＝法國 MFWAM 與 ECMWF 兩模式平均（ECMWF 缺則退回純法國）。浪向不平均——角度有 359°/1° 環繞問題，且評分未用到
+    const omHs=Math.max(0, avg2(H.wave_height[i], EC? EC.wave_height[i] : null) - BIAS.hs);
+    const tp  =Math.max(0, avg2(H.wave_period[i], EC? EC.wave_period[i] : null) - BIAS.tp);
+    const wdeg=H.wave_direction[i];
     const cwaHs=interpWave(cwaWave, dt.getTime());
-    const hs=(cwaHs!=null)?(omHs+cwaHs)/2:omHs;   // 評分採用浪高＝CWA與OM平均（CWA缺則純OM）
+    const hs=(cwaHs!=null)?(omHs+cwaHs)/2:omHs;   // 評分採用浪高＝CWA 與「兩模式平均值」再平均（CWA 缺則純模式）
     const wind=W.wind_speed_10m[i], gust=W.wind_gusts_10m[i], wdir=W.wind_direction_10m[i];
     const cape=W.cape[i], wcode=W.weather_code[i];
     const tide=SL[i], tideUp=(i>0 && SL[i]!=null && SL[i-1]!=null)? SL[i]>=SL[i-1] : null;
