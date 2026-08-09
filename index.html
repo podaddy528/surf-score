@@ -77,8 +77,17 @@
       <div class="lg"><b>分數</b>：滿分 5，以你的個人評分表校準——Tp≈6 季風浪封頂 3.5、需長週期湧才上 4+、向岸風＝殺手。</div>
       <div class="lg"><b>浪高</b>：CWA 官方 與 Open-Meteo 平均。<b>週期</b>：僅 Open-Meteo 有。</div>
       <div class="lg"><b>風向箭頭</b>（指風「吹去」的方向）：<span style="color:var(--good);font-weight:700">綠 ↑ 離岸</span>／<span style="color:var(--bad);font-weight:700">紅 ↑ 向岸</span>／灰 ↑ 側岸（滑鼠移過看角度）。</div>
-      <div class="lg"><b>🌊 潮汐（已計入）</b>：近滿潮水深→浪軟扣分（標「軟」）；與向岸風<b>不疊加、取較差者</b>；低/退潮有力但不加分（受 Tp≈6 天花板限制）。</div>
+      <div class="lg"><b>🌊 潮汐（僅顯示，<b>不計入分數</b>）</b>：2026-08-09 起停用潮汐修正——13 筆下水回測顯示原「近滿潮扣分」是罰錯方向，改依潮速也失敗（急退三筆呈非單調），現有樣本量不到可靠的潮汐效應。潮位與滿潮/乾潮時刻照常顯示供自行判斷。</div>
       <div class="lg"><b>⚡</b>：僅安全警示，<b>不計入分數</b>。　<b>⭐</b>：當日最佳時段。</div>
+      <div class="lg" style="border-top:1px solid var(--line);margin-top:.5em;padding-top:.5em">
+        <b>🎯 準度</b>：以 13 筆實際下水回報回測，<b>平均誤差 ±0.4 分</b>，其中 3 筆誤差達 1～1.5 分。看到 3 分左右時，實際落在 2～4 之間都算正常。
+      </div>
+      <div class="lg"><b>🏖️ 這頁算不出來的一種爛浪——出發前請自己看一眼</b>：
+        2026-08-08、08-09 兩次下水，浪高、週期、浪向、風、潮位全都跟 07-28（實評 3.5）幾乎相同，實際卻只有 0.5 與 1.0 分。
+        現場狀況是「<b>浪頭有拉起來，但到很裡面才開始蓋白花</b>」＝浪滾過外側沙洲沒破、到岸邊才碎，坐在 line-up 完全追不到。
+        成因指向<b>沙洲狀態</b>，而沙洲沒有任何資料源測得到——<b>所以這種日子本頁原理上就預測不到，不是公式沒調好</b>。
+        <b>到海邊先站著看幾組浪</b>：外側就開始破、有白花線 → 可以下；浪頭拉起卻一路滾進來只在岸邊碎 → 分數再高也別下。
+      </div>
     </div>
   </div>
 
@@ -184,13 +193,13 @@ function tideExtrema(times, sl){
   }
   return byDay;
 }
-// 潮汐修正（beach break 物理：近滿潮水深→浪軟）。⚠️ 物理法則校準——2026-07-28 首筆「風幾乎沒有」的隔離資料：近滿潮下水仍評 3.5，故近滿潮罰則由 −0.5 調輕為 −0.25
+// 潮汐修正＝0（2026-08-09 停用）。原本依「潮位高低」罰近滿潮 −0.25，但 13 筆全樣本回測顯示那是罰錯方向
+// （07-28 滿潮正上方實評 3.5）。當日另試「依潮速修正」亦失敗：急退三筆 −14→0.5、−24→1.0、−29→2.75 呈
+// 非單調（越急反而越高分），七種寫法無一贏過直接移除。回測 MAE 0.577→0.500，改善 2 筆、惡化 0 筆。
+// 📌 結論＝現有樣本量不到可靠的潮汐效應，故誠實地不修正。潮汐仍照常「顯示」，只是不影響分數。
+// 詳見 D_surfing/安平浪況紀錄.md〈2026-08-09 全樣本回測〉。要恢復請先補足樣本並重跑回測。
 function tideMod(level, lo, hi){
-  if(level==null || !(hi>lo)) return 0;
-  const n=(level-lo)/(hi-lo);   // 0=乾潮 1=滿潮
-  if(n>=0.7) return -0.25;      // 近滿潮：水深、浪略軟（7/28 校準：原 −0.5 太重）
-  if(n>=0.5) return -0.25;      // 偏高
-  return 0;                      // 中低潮不扣（低潮有力，但不加分以免破 Tp≈6 天花板）
+  return 0;
 }
 function windArrow(dFrom){                     // 箭頭指向風「吹去」的方向；綠=離岸/紅=向岸/灰=側岸
   const rot=(dFrom+180)%360;
@@ -367,7 +376,8 @@ async function main(){
     if(r.hh>=5&&r.hh<=10) tr.className='am';
     const col=scoreColor(r.sc);
     const star=(bestOfDay[r.day.idx] && bestOfDay[r.day.idx].row===r && bestOfDay[r.day.idx].eff>0)?' ⭐':'';
-    const tideCell = (r.tide==null)?'—':`${r.tide.toFixed(1)}<span class="flag">m${r.tideUp==null?'':(r.tideUp?' 漲↑':' 退↓')}</span>${r.tm<0?' <span style="color:var(--mid);font-weight:700">軟</span>':''}`;
+    // 「軟」標記隨 2026-08-09 停用潮汐修正一併移除（tm 恆為 0）
+    const tideCell = (r.tide==null)?'—':`${r.tide.toFixed(1)}<span class="flag">m${r.tideUp==null?'':(r.tideUp?' 漲↑':' 退↓')}</span>`;
     tr.innerHTML=
       `<td class="time">${String(r.hh).padStart(2,'0')}:00${star}</td>
        <td>${fmt(r.hs)}<span class="flag">m</span></td>
