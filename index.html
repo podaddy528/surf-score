@@ -32,6 +32,7 @@
   .tidehdr{font-weight:400;color:var(--muted);font-size:.85em}
   .warn{color:var(--bad);font-weight:600}
   .flag{font-size:.75rem;color:var(--muted)}
+  .tdir{font-size:.75rem;color:var(--muted)}
   .storm{color:var(--bad)}
   .warr{display:inline-block;font-weight:900;font-size:1.3em;line-height:1;-webkit-text-stroke:0.7px currentColor}
   img.lightning{width:100%;max-width:520px;border-radius:10px;border:1px solid var(--line);display:block;margin:8px auto 0}
@@ -46,11 +47,23 @@
   .legend{font-size:.76rem;color:var(--muted);margin-top:8px;line-height:1.55}
   .legend .lg{padding:3px 0;border-top:1px solid var(--line)}
   .legend .lg:first-child{border-top:0}
-  .subline{display:none}
+  .hunit{display:none}
+  /* 手機版（2026-08-09 改）：不再隱藏欄位，改「全欄顯示＋壓縮排版」——每列仍是一行，不長高。
+     省寬度手法＝單位 m/s 從每一格搬到表頭（.flag 隱藏、.hunit 顯示）＋表頭副標收起（.hsub） */
   @media (max-width:520px){
-    th.hide,td.hide{display:none}
+    body{padding:10px}
+    .card{padding:11px}
+    table{font-size:.72rem}
+    th,td{padding:5px 2px;white-space:nowrap}   /* nowrap＝防「風」欄數字與箭頭被拆兩行害列變高 */
+    th{font-size:.66rem}
+    .hsub{display:none}
+    .hunit{display:inline}
+    .flag{display:none}
+    .pill{min-width:24px;padding:2px 5px;font-size:.72rem}
+    .warr{font-size:1.15em}
     .bigscore{font-size:2.1rem}
-    .subline{display:block;font-size:.68rem;color:var(--muted);font-weight:400}
+    tr.dayhead td{font-size:.8rem;padding:7px 4px;white-space:normal}  /* 日期列的滿潮字串要能換行，否則會把整張表撐爆 */
+    .tidehdr{font-size:.78em}
   }
 </style>
 </head>
@@ -68,12 +81,12 @@
     <table>
       <thead><tr>
         <th class="time" style="text-align:left">時段</th>
-        <th>浪高<br><span style="font-weight:400">採用均</span></th>
-        <th class="hide">週期<br><span style="font-weight:400">Tp</span></th>
+        <th>浪高<span class="hsub"><br><span style="font-weight:400">採用均</span></span><span class="hunit"> m</span></th>
+        <th><span class="hsub">週期<br></span><span style="font-weight:400">Tp</span><span class="hunit"> s</span></th>
         <th>風</th>
-        <th class="hide">CWA<br>官方浪高</th>
-        <th class="hide">潮位<br><span style="font-weight:400">漲/退</span></th>
-        <th>評分<br><span style="font-weight:400">/5</span></th>
+        <th>CWA<span class="hsub"><br>官方浪高</span><span class="hunit"> m</span></th>
+        <th>潮位<span class="hsub"><br><span style="font-weight:400">漲/退</span></span><span class="hunit"> m</span></th>
+        <th>評分<span class="hsub"><br><span style="font-weight:400">/5</span></span></th>
         <th>⚡</th>
       </tr></thead>
       <tbody id="rows"></tbody>
@@ -382,15 +395,16 @@ async function main(){
     const col=scoreColor(r.sc);
     const star=(bestOfDay[r.day.idx] && bestOfDay[r.day.idx].row===r && bestOfDay[r.day.idx].eff>0)?' ⭐':'';
     // 「軟」標記隨 2026-08-09 停用潮汐修正一併移除（tm 恆為 0）
-    const tideCell = (r.tide==null)?'—':`${r.tide.toFixed(1)}<span class="flag">m${r.tideUp==null?'':(r.tideUp?' 漲↑':' 退↓')}</span>`;
-    const tideMobile = (r.tide==null)?'':`潮${r.tide.toFixed(1)}m${r.tideUp==null?'':(r.tideUp?'↑':'↓')}`;
+    // 漲/退箭頭獨立於 .flag 之外——.flag 在手機版整個隱藏（單位搬到表頭），箭頭必須留著
+    const tideDir = (r.tideUp==null)?'':`<span class="tdir"><span class="hsub"> ${r.tideUp?'漲':'退'}</span>${r.tideUp?'↑':'↓'}</span>`;
+    const tideCell = (r.tide==null)?'—':`${r.tide.toFixed(1)}<span class="flag">m</span>${tideDir}`;
     tr.innerHTML=
-      `<td class="time">${String(r.hh).padStart(2,'0')}:00${star}<span class="subline">${tideMobile}</span></td>
-       <td>${fmt(r.hs)}<span class="flag">m</span><span class="subline">CWA${r.cwa?fmt(r.cwa.wave)+'m':'—'}</span></td>
-       <td class="hide">${fmt(r.tp)}<span class="flag">s</span></td>
+      `<td class="time">${String(r.hh).padStart(2,'0')}:00${star}</td>
+       <td>${fmt(r.hs)}<span class="flag">m</span></td>
+       <td>${fmt(r.tp)}<span class="flag">s</span></td>
        <td>${Math.round(r.wind)} ${windArrow(r.wdir)}</td>
-       <td class="hide">${r.cwa?fmt(r.cwa.wave)+'m':'—'}</td>
-       <td class="hide">${tideCell}</td>
+       <td>${r.cwa?fmt(r.cwa.wave)+'<span class="flag">m</span>':'—'}</td>
+       <td>${tideCell}</td>
        <td><span class="pill" style="background:${col}">${r.sc??'—'}</span></td>
        <td class="${r.storm.cls}">${r.storm.lv}</td>`;
     tb.appendChild(tr);
