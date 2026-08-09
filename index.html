@@ -46,7 +46,12 @@
   .legend{font-size:.76rem;color:var(--muted);margin-top:8px;line-height:1.55}
   .legend .lg{padding:3px 0;border-top:1px solid var(--line)}
   .legend .lg:first-child{border-top:0}
-  @media (max-width:520px){ th.hide,td.hide{display:none} .bigscore{font-size:2.1rem} }
+  .subline{display:none}
+  @media (max-width:520px){
+    th.hide,td.hide{display:none}
+    .bigscore{font-size:2.1rem}
+    .subline{display:block;font-size:.68rem;color:var(--muted);font-weight:400}
+  }
 </style>
 </head>
 <body>
@@ -378,9 +383,10 @@ async function main(){
     const star=(bestOfDay[r.day.idx] && bestOfDay[r.day.idx].row===r && bestOfDay[r.day.idx].eff>0)?' ⭐':'';
     // 「軟」標記隨 2026-08-09 停用潮汐修正一併移除（tm 恆為 0）
     const tideCell = (r.tide==null)?'—':`${r.tide.toFixed(1)}<span class="flag">m${r.tideUp==null?'':(r.tideUp?' 漲↑':' 退↓')}</span>`;
+    const tideMobile = (r.tide==null)?'':`潮${r.tide.toFixed(1)}m${r.tideUp==null?'':(r.tideUp?'↑':'↓')}`;
     tr.innerHTML=
-      `<td class="time">${String(r.hh).padStart(2,'0')}:00${star}</td>
-       <td>${fmt(r.hs)}<span class="flag">m</span></td>
+      `<td class="time">${String(r.hh).padStart(2,'0')}:00${star}<span class="subline">${tideMobile}</span></td>
+       <td>${fmt(r.hs)}<span class="flag">m</span><span class="subline">CWA${r.cwa?fmt(r.cwa.wave)+'m':'—'}</span></td>
        <td class="hide">${fmt(r.tp)}<span class="flag">s</span></td>
        <td>${Math.round(r.wind)} ${windArrow(r.wdir)}</td>
        <td class="hide">${r.cwa?fmt(r.cwa.wave)+'m':'—'}</td>
